@@ -1,6 +1,10 @@
 pipeline {
     agent any
 
+    environment {
+        DOCKER_IMAGE = "sanjanavn7/second-ia-app"
+    }
+
     stages {
         stage('SCM Synchronization') {
             steps {
@@ -11,7 +15,7 @@ pipeline {
 
         stage('Build & Test') {
             steps {
-                echo 'Validating, compiling, and running JUnit tests...'
+                echo 'Compiling and running JUnit tests...'
                 bat 'mvn clean package'
             }
             post {
@@ -21,26 +25,30 @@ pipeline {
             }
         }
 
-        stage('SonarQube Analysis') {
+        stage('Docker Build') {
             steps {
-                echo 'Running SonarQube code quality analysis...'
-                withSonarQubeEnv('SonarQube') {
-                    bat 'mvn sonar:sonar'
-                }
+                echo 'Building Docker image...'
+                bat "docker build -t ${DOCKER_IMAGE}:latest ."
             }
         }
 
-        stage('Docker Build') {
+        stage('Push to Docker Hub') {
             steps {
-                echo 'Building Docker image for second-IA...'
-                bat 'docker build -t second-ia-app .'
+                echo 'Logging in and pushing image to Docker Hub...'
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-creds', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
+                    bat 'echo %DOCKER_PASS% | docker login -u %DOCKER_USER% --password-stdin'
+                    bat "docker push ${DOCKER_IMAGE}:latest"
+                }
             }
         }
     }
 
     post {
+        always {
+            bat 'docker logout'
+        }
         success {
-            echo 'CI Pipeline completed successfully!'
+            echo 'Pipeline completed! Image pushed to Docker Hub.'
         }
         failure {
             echo 'Pipeline failed. Check Console Output for details.'
