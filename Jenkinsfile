@@ -25,6 +25,15 @@ pipeline {
             }
         }
 
+        stage('SonarQube Analysis') {
+            steps {
+                echo 'Running SonarQube code quality analysis...'
+                withSonarQubeEnv('SonarQube') {
+                    bat 'mvn sonar:sonar -Dsonar.projectKey=second-IA -Dsonar.projectName=second-IA'
+                }
+            }
+        }
+
         stage('Docker Build') {
             steps {
                 echo 'Building Docker image...'
@@ -48,7 +57,7 @@ pipeline {
             bat 'docker logout'
         }
         success {
-            echo 'Pipeline completed! Image pushed to Docker Hub.'
+            echo 'Pipeline completed! Code analyzed in SonarQube and image pushed to Docker Hub.'
         }
         failure {
             echo 'Pipeline failed. Check Console Output for details.'
